@@ -1,0 +1,34 @@
+name: Build S3 Face Recognition
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 core 2.0.17
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@2.0.17
+      - name: Copy and patch example
+        run: |
+          cp -r ~/.arduino15/packages/esp32/hardware/esp32/2.0.17/libraries/ESP32/examples/Camera/CameraWebServer ./FaceCam
+          mv FaceCam/CameraWebServer.ino FaceCam/FaceCam.ino
+          python3 - <<'PY'
+          import re
+          p='FaceCam/FaceCam.ino'; s=open(p).read()
+          s=re.sub(r'^(\s*)#define CAMERA_MODEL_', r'\1//#define CAMERA_MODEL_', s, flags=re.M)
+          s=s.replace('#include "camera_pins.h"', '#define CAMERA_MODEL_ESP32S3_EYE\n#include "camera_pins.h"', 1)
+          s=s.replace('WiFi.begin(ssid, password);', 'WiFi.softAP("S3-FACE", "12345678");')
+          s=s.replace('WiFi.status() != WL_CONNECTED', 'false')
+          s=s.replace('WiFi.localIP()', 'WiFi.softAPIP()')
+          open(p,'w').write(s)
+          PY
+      - name: Compile
+        run: arduino-cli compile --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M" --export-binaries FaceCam
+      - uses: actions/upload-artifact@v4
+        with:
+          name: S3_Face_bin
+          path: FaceCam/build/**/*.bin
