@@ -27,7 +27,7 @@ jobs:
           open(p,'w').write(s)
           PY
       - name: Compile
-        run: arduino-cli compile --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M" --export-binaries FaceCam
+        run: arduino-cli compile --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,PartitionScheme=huge_app" --export-binaries FaceCam
       - uses: actions/upload-artifact@v4
         with:
           name: S3_Face_bin
